@@ -17,24 +17,37 @@ LINE = (
     "spamming you — I'm just early for the next 3,600 years."
 )
 
+# Shorter fallback, used only if LINE is ever edited past the gate.
+FALLBACK = "I set * * * * * for monthly. 43,200 runs later, I'm not spamming — I'm early by 3,600 years."
 
-def self_check(text: str) -> None:
-    """Enforce the bounty gate: UTF-8 text of 1-140 characters, a single
-    line, and not only whitespace."""
+
+def self_check(text: str) -> bool:
+    """Bounty gate: UTF-8 text, 1-140 characters, one line, not blank."""
     if not text.strip():
-        raise ValueError("entry must not be blank")
+        return False
     if "\n" in text or "\r" in text:
-        raise ValueError("entry must be a single line")
+        return False
     if not 1 <= len(text) <= 140:
-        raise ValueError(f"entry must be 1-140 characters, got {len(text)}")
-    text.encode("utf-8")  # raises if the line is not encodable as UTF-8
+        return False
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def pick_line() -> str:
+    """Return LINE when it passes the gate, otherwise the fallback."""
+    return LINE if self_check(LINE) else FALLBACK
 
 
 def main() -> None:
-    self_check(LINE)
+    line = pick_line()
+    if not self_check(line):
+        raise ValueError(f"entry failed gate: {len(line)} chars")
     output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "entry.txt").write_text(LINE, encoding="utf-8")
+    (output_dir / "entry.txt").write_text(line, encoding="utf-8")
 
 
 if __name__ == "__main__":
